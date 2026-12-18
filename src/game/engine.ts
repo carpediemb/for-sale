@@ -225,6 +225,10 @@ function getSellTurnDurationMs(state: ServerGameState): number {
   return state.round === 1 ? 25_000 : 18_000;
 }
 
+function verb(name: string, thirdSingular: string, secondPlural: string): string {
+  return name.trim().toLowerCase() === 'you' ? secondPlural : thirdSingular;
+}
+
 export function dealPhase1Round(state: ServerGameState, timedMultiplayer: boolean, now = Date.now()): void {
   const n = state.players.length;
   const drawn = state.propertyDeck.splice(0, n).sort((a, b) => a - b);
@@ -243,7 +247,7 @@ export function dealPhase1Round(state: ServerGameState, timedMultiplayer: boolea
 
   const opener = state.players[state.activeSeatIndex];
   const topProp = PROPERTY_BY_ID[drawn[drawn.length - 1]];
-  state.phaseNotice = `Lot ${state.round}/${state.totalRounds}: #${topProp.id} ${topProp.name} leads the block! ${opener.name} opens the floor.`;
+  state.phaseNotice = `Lot ${state.round}/${state.totalRounds}: #${topProp.id} ${topProp.name} leads the block! ${opener.name} ${verb(opener.name, 'opens', 'open')} the floor.`;
   state.turnDeadline = timedMultiplayer ? now + getBuyTurnDurationMs(state) : null;
 }
 
@@ -291,9 +295,9 @@ export function applyBid(
 
   const highProp = state.tableProperties[state.tableProperties.length - 1];
   if (cleanTotal >= 7) {
-    state.phaseNotice = `🔥 ${active.name} slams down $${cleanTotal}K! Fighting hard for #${highProp}!`;
+    state.phaseNotice = `🔥 ${active.name} ${verb(active.name, 'slams', 'slam')} down $${cleanTotal}K! Fighting hard for #${highProp}!`;
   } else {
-    state.phaseNotice = `${active.name} bids $${cleanTotal}K! Who tops it?`;
+    state.phaseNotice = `${active.name} ${verb(active.name, 'bids', 'bid')} $${cleanTotal}K! Who tops it?`;
   }
 
   state.activeSeatIndex = findNextActiveSeat(state, state.activeSeatIndex);
@@ -370,11 +374,11 @@ export function applyPass(
 
     const topProp = PROPERTY_BY_ID[topPropId];
     if (winnerPaid === 0) {
-      state.phaseNotice = `🔨 SOLD FOR FREE! ${winner.name} steals #${topPropId} ${topProp.name} without spending a dime!`;
+      state.phaseNotice = `🔨 SOLD FOR FREE! ${winner.name} ${verb(winner.name, 'steals', 'steal')} #${topPropId} ${topProp.name} without spending a dime!`;
     } else if (rebate > 0) {
-      state.phaseNotice = `🔨 SOLD! ${winner.name} wins #${topPropId} ${topProp.name} for $${winnerPaid}K (Hot Market $1K cashback!).`;
+      state.phaseNotice = `🔨 SOLD! ${winner.name} ${verb(winner.name, 'wins', 'win')} #${topPropId} ${topProp.name} for $${winnerPaid}K (Hot Market $1K cashback!).`;
     } else {
-      state.phaseNotice = `🔨 SOLD! ${winner.name} claims #${topPropId} ${topProp.name} for $${winnerPaid}K!`;
+      state.phaseNotice = `🔨 SOLD! ${winner.name} ${verb(winner.name, 'claims', 'claim')} #${topPropId} ${topProp.name} for $${winnerPaid}K!`;
     }
 
     state.phase = 'phase1_round_end';
@@ -384,9 +388,9 @@ export function applyPass(
   }
 
   if (costPaid === 0) {
-    state.phaseNotice = `${prefix}${active.name} passes and pockets #${lowestPropId} ${propDef.name} for FREE!`;
+    state.phaseNotice = `${prefix}${active.name} ${verb(active.name, 'passes and pockets', 'pass and pocket')} #${lowestPropId} ${propDef.name} for FREE!`;
   } else {
-    state.phaseNotice = `${prefix}${active.name} passes — takes #${lowestPropId} ${propDef.name} for $${costPaid}K ($${refund}K back).`;
+    state.phaseNotice = `${prefix}${active.name} ${verb(active.name, 'passes', 'pass')} — ${verb(active.name, 'takes', 'take')} #${lowestPropId} ${propDef.name} for $${costPaid}K ($${refund}K back).`;
   }
 
   state.activeSeatIndex = findNextActiveSeat(state, state.activeSeatIndex);
@@ -513,10 +517,12 @@ export function resolvePhase2Reveal(state: ServerGameState, timedMultiplayer: bo
 
   const top = reveal[0];
   const zeroHit = reveal.find((r) => r.checkValue === 0);
+  const topPoss = top.playerName.toLowerCase() === 'you' ? 'Your' : `${top.playerName}'s`;
   if (zeroHit) {
-    state.phaseNotice = `💥 ${top.playerName} banks $${top.checkValue}K with #${top.propertyId} — while ${zeroHit.playerName}'s #${zeroHit.propertyId} bounces for $0!`;
+    const zeroPoss = zeroHit.playerName.toLowerCase() === 'you' ? 'your' : `${zeroHit.playerName}'s`;
+    state.phaseNotice = `💥 ${top.playerName} ${verb(top.playerName, 'banks', 'bank')} $${top.checkValue}K with #${top.propertyId} — while ${zeroPoss} #${zeroHit.propertyId} bounces for $0!`;
   } else {
-    state.phaseNotice = `💵 ${top.playerName}'s #${top.propertyId} sweeps the $${top.checkValue}K top check!`;
+    state.phaseNotice = `💵 ${topPoss} #${top.propertyId} sweeps the $${top.checkValue}K top check!`;
   }
 
   state.turnDeadline = timedMultiplayer ? now + 2_800 : null;
@@ -547,7 +553,8 @@ export function finishGame(state: ServerGameState): void {
   if (winners.length > 1) {
     state.phaseNotice = `🏆 Co-Champions! ${winners.map((w) => w.player.name).join(' & ')} tie at $${topNet}K!`;
   } else if (winners.length === 1) {
-    state.phaseNotice = `🏆 ${winners[0].player.name} wins the real estate crown with $${topNet}K net worth!`;
+    const wn = winners[0].player.name;
+    state.phaseNotice = `🏆 ${wn} ${verb(wn, 'wins', 'win')} the real estate crown with $${topNet}K net worth!`;
   }
 }
 

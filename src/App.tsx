@@ -102,6 +102,7 @@ export const App: React.FC = () => {
   const [muted, setMuted] = useState<boolean>(() => sound.isMuted());
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [heckleCooldownUntil, setHeckleCooldownUntil] = useState<number>(0);
+  const [showGuestQr, setShowGuestQr] = useState<boolean>(false);
 
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimerRef = useRef<number | null>(null);
@@ -569,7 +570,7 @@ export const App: React.FC = () => {
         <main className="home-main">
           <section className="hero-panel">
             <div className="hero-copy">
-              <div className="eyebrow">MID-CENTURY REAL ESTATE AUCTION · 1–6 PLAYERS</div>
+              <div className="eyebrow">MID-CENTURY REAL ESTATE AUCTION · 1–6 HUMANS · BOTS FILL EMPTY SEATS</div>
               <h1 className="hero-title">Bid Smart. Bluff Bold. Flip for Fortune.</h1>
               <p className="hero-ruleline">
                 Buy one property each auction. Sell one each showdown. Checks + cash left wins.
@@ -802,20 +803,21 @@ export const App: React.FC = () => {
 
     return (
       <div className="app-shell">
-        <header className="topbar">
+        <header className="topbar topbar--lobby">
           <div className="brand-mark">
             <span className="brand-mark__icon" aria-hidden="true">🏠</span>
             <span className="brand-mark__name">FOR SALE</span>
-            <span className="room-pill">ROOM {view.roomCode}</span>
+            <span className="room-pill room-pill--sm">{view.roomCode}</span>
           </div>
           <div className="topbar__actions">
             <span className={`conn-dot conn-dot--${wsStatus}`} title={`Connection: ${wsStatus}`}>
-              {wsStatus === 'open' ? 'Live' : 'Syncing…'}
+              <span className="conn-dot__circle" aria-hidden="true" />
+              <span className="conn-dot__text">{wsStatus === 'open' ? 'Live' : 'Sync'}</span>
             </span>
-            <button type="button" className="btn btn--ghost btn--sm" data-testid="rules-btn" onClick={() => setRulesOpen(true)}>
+            <button type="button" className="btn btn--ghost btn--xs" data-testid="rules-btn" onClick={() => setRulesOpen(true)}>
               📖 Rules
             </button>
-            <button type="button" className="btn btn--ghost btn--sm" onClick={handleLeaveToHome}>
+            <button type="button" className="btn btn--ghost btn--xs" data-testid="leave-btn" onClick={handleLeaveToHome}>
               Leave
             </button>
           </div>
@@ -825,28 +827,30 @@ export const App: React.FC = () => {
           {joinBanner && <div className="alert-bar alert-bar--success">{joinBanner}</div>}
           {errorMsg && <div className="alert-bar alert-bar--error">{errorMsg}</div>}
 
-          <div className="lobby-grid">
-            {/* Left: Room Code + QR */}
-            <section className="lobby-card lobby-card--invite">
-              <div className="eyebrow">SCAN TO JOIN ON PHONES</div>
-              <div className="room-code-box" data-testid="room-code">
-                {view.roomCode}
-              </div>
-              <div className="qr-frame">
-                <QrCode value={inviteUrl} size={184} />
-              </div>
-              <p className="invite-url">{inviteUrl}</p>
-              <button
-                type="button"
-                className="btn btn--outline btn--block"
-                data-testid="copy-invite-btn"
-                onClick={handleCopyInvite}
-              >
-                {copiedInvite ? '✓ Invite Link Copied!' : '🔗 Copy Invite Link'}
-              </button>
-            </section>
+          <div className={`lobby-grid ${!view.isHost ? 'lobby-grid--guest' : ''}`}>
+            {/* Host: Room Code + QR prominently on left; Guest: compact collapsible invite */}
+            {view.isHost && (
+              <section className="lobby-card lobby-card--invite">
+                <div className="eyebrow">SCAN TO JOIN ON PHONES</div>
+                <div className="room-code-box" data-testid="room-code">
+                  {view.roomCode}
+                </div>
+                <div className="qr-frame">
+                  <QrCode value={inviteUrl} size={184} />
+                </div>
+                <p className="invite-url">{inviteUrl}</p>
+                <button
+                  type="button"
+                  className="btn btn--outline btn--block"
+                  data-testid="copy-invite-btn"
+                  onClick={handleCopyInvite}
+                >
+                  {copiedInvite ? '✓ Invite Link Copied!' : '🔗 Copy Invite Link'}
+                </button>
+              </section>
+            )}
 
-            {/* Right: Roster & Host Settings */}
+            {/* Roster & Host Settings (First for joined guests!) */}
             <section className="lobby-card lobby-card--roster">
               <div className="roster-header">
                 <div>
@@ -869,6 +873,13 @@ export const App: React.FC = () => {
                   </button>
                 )}
               </div>
+
+              {!view.isHost && (
+                <div className="waiting-box waiting-box--top">
+                  <strong>Waiting for Host to bang the gavel…</strong>
+                  <span>Keep this screen open — your private wallet and cards will appear here!</span>
+                </div>
+              )}
 
               <div className="roster-list">
                 {view.players.map((p, idx) => (
@@ -977,9 +988,32 @@ export const App: React.FC = () => {
                   )}
                 </div>
               ) : (
-                <div className="waiting-box">
-                  <strong>Waiting for Host to bang the gavel…</strong>
-                  <span>Keep this screen open — your private wallet and cards will appear here!</span>
+                <div className="guest-invite-toggle">
+                  <button
+                    type="button"
+                    className="btn btn--outline btn--sm btn--block"
+                    onClick={() => setShowGuestQr((v) => !v)}
+                  >
+                    {showGuestQr ? '▲ Hide Invite QR' : `📱 Invite More Friends (Code: ${view.roomCode})`}
+                  </button>
+                  {showGuestQr && (
+                    <div className="guest-qr-drawer">
+                      <div className="room-code-box room-code-box--sm" data-testid="room-code">
+                        {view.roomCode}
+                      </div>
+                      <div className="qr-frame">
+                        <QrCode value={inviteUrl} size={156} />
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn--outline btn--sm btn--block"
+                        data-testid="copy-invite-btn"
+                        onClick={handleCopyInvite}
+                      >
+                        {copiedInvite ? '✓ Invite Link Copied!' : '🔗 Copy Invite Link'}
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </section>
@@ -1118,7 +1152,7 @@ export const App: React.FC = () => {
                   <span className="seat-pill__avatar">{p.avatar}</span>
                   <span className="seat-pill__name">
                     {p.name}
-                    {p.id === view.viewerId ? ' (You)' : ''}
+                    {p.id === view.viewerId && p.name.toLowerCase() !== 'you' ? ' (You)' : ''}
                   </span>
                 </div>
 
@@ -1163,7 +1197,9 @@ export const App: React.FC = () => {
                 <div className="round-sold-copy">
                   <div className="eyebrow">SOLD TO THE HIGHEST BIDDER</div>
                   <h3>
-                    {view.lastRoundSummary.winnerName} wins #{view.lastRoundSummary.propertyId}{' '}
+                    {view.lastRoundSummary.winnerName}{' '}
+                    {view.lastRoundSummary.winnerName.toLowerCase() === 'you' ? 'win' : 'wins'} #
+                    {view.lastRoundSummary.propertyId}{' '}
                     {PROPERTY_BY_ID[view.lastRoundSummary.propertyId]?.name}
                   </h3>
                   <p>
@@ -1172,15 +1208,6 @@ export const App: React.FC = () => {
                       : `Paid full bid of $${view.lastRoundSummary.paid}K.`}
                     {view.lastRoundSummary.rebate ? ` (+$${view.lastRoundSummary.rebate}K Hot Market cashback!)` : ''}
                   </p>
-                  {(soloMode || view.isHost) && (
-                    <button
-                      type="button"
-                      className="btn btn--gold btn--sm"
-                      onClick={() => dispatchAction({ type: 'advance_phase', actionId: makeActionId() })}
-                    >
-                      Continue →
-                    </button>
-                  )}
                 </div>
               </div>
             ) : (
@@ -1230,7 +1257,7 @@ export const App: React.FC = () => {
                       >
                         <div className="reveal-row__player">
                           <strong>{row.playerName}</strong>
-                          {isMe && <span className="tag-you">You</span>}
+                          {isMe && row.playerName.toLowerCase() !== 'you' && <span className="tag-you">You</span>}
                         </div>
                         <div className="reveal-row__prop">
                           <span className="reveal-rank">#{row.propertyId}</span>
@@ -1244,17 +1271,6 @@ export const App: React.FC = () => {
                     );
                   })}
                 </div>
-                {(soloMode || view.isHost) && (
-                  <div className="reveal-actions">
-                    <button
-                      type="button"
-                      className="btn btn--gold btn--sm"
-                      onClick={() => dispatchAction({ type: 'advance_phase', actionId: makeActionId() })}
-                    >
-                      Next Round →
-                    </button>
-                  </div>
-                )}
               </div>
             ) : (
               <div className="checks-grid">
@@ -1295,7 +1311,7 @@ export const App: React.FC = () => {
                       <div>
                         <strong>
                           {p.name}
-                          {p.id === view.viewerId ? ' (You)' : ''}
+                          {p.id === view.viewerId && p.name.toLowerCase() !== 'you' ? ' (You)' : ''}
                         </strong>
                         <div className="ledger-math">
                           Checks ${p.checksTotal ?? 0}K + Cash ${p.cash ?? 0}K
@@ -1490,7 +1506,21 @@ export const App: React.FC = () => {
 
           {view.phase === 'phase1_round_end' && (
             <div className="dock-inner">
-              <div className="dock-waiting">🔨 Gavel dropped! Preparing next lot…</div>
+              {soloMode || view.isHost ? (
+                <button
+                  type="button"
+                  className="btn btn--gold btn--block dock-btn"
+                  data-testid="next-round-btn"
+                  onClick={() => dispatchAction({ type: 'advance_phase', actionId: makeActionId() })}
+                >
+                  <span className="dock-btn__title">
+                    {view.round >= view.totalRounds ? '🔨 Start Phase 2: Selling →' : '🔨 Next Auction →'}
+                  </span>
+                  <span className="dock-btn__sub">Auto-advances in 2s, or tap now</span>
+                </button>
+              ) : (
+                <div className="dock-waiting">🔨 Auction complete — next lot starting automatically…</div>
+              )}
             </div>
           )}
 
@@ -1523,7 +1553,21 @@ export const App: React.FC = () => {
 
           {view.phase === 'phase2_reveal' && (
             <div className="dock-inner">
-              <div className="dock-waiting">💵 Checks awarded! Preparing next sale…</div>
+              {soloMode || view.isHost ? (
+                <button
+                  type="button"
+                  className="btn btn--gold btn--block dock-btn"
+                  data-testid="next-round-btn"
+                  onClick={() => dispatchAction({ type: 'advance_phase', actionId: makeActionId() })}
+                >
+                  <span className="dock-btn__title">
+                    {view.round >= view.totalRounds ? '🏆 View Final Ledger →' : '💵 Next Sale →'}
+                  </span>
+                  <span className="dock-btn__sub">Auto-advances in 2.5s, or tap now</span>
+                </button>
+              ) : (
+                <div className="dock-waiting">💵 Checks awarded — next sale starting automatically…</div>
+              )}
             </div>
           )}
         </footer>
