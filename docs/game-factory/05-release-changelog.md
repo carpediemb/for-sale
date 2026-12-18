@@ -1,9 +1,9 @@
 # For Sale — Release Changelog & QA Summary
 
 - **Live Preview URL:** https://for-sale.carpediem007.workers.dev
+- **Game Factory Directory:** https://jengames.com/factory/ (Listed with custom `800×450` WebP cover `/assets/cover-for-sale.webp`, **Eval Gate 4 PASS**)
 - **GitHub Repository:** https://github.com/carpediemb/for-sale
 - **Cloudflare Worker:** `for-sale` (Cloudflare Workers + Durable Objects `GameRoom`)
-- **`jengames.com/factory/` Status:** Held pending user confirmation per the 2-round QA loop cap (0 P0/P1 blockers; both Round 2 P2 polish items fixed and verified end-to-end; 800×450 WebP cover art prepared at `docs/game-factory/cover-for-sale.webp`).
 
 ## Top Mechanics & Upgrades Adopted (Gemini + Codex Synthesis)
 1. **Authentic Two-Phase Gryphon Rules Engine:** Exact 30-property (`#1–#30`) and 30-check (`$0`, `$2K–$15K`, no `$1K`) decks, integer `$1K` units with separate bid escrow, exact half-bid-back rounded-down pass refunds (`floor(bid / 2)`), and leftover-cash tiebreaker with co-champion support.
